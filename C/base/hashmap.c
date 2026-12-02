@@ -1,6 +1,7 @@
 #pragma once
 #include "vectors.h"
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -15,12 +16,12 @@ typedef struct {
   KV *buckets;
   vkv collisions;
   size_t size;
-  int (*eq)(void *a, void *b);
-  long (*hash)(void *key);
+  uint8_t (*eq)(void *a, void *b);
+  uint64_t (*hash)(void *key);
 } HashMap;
 
-HashMap hm_create(size_t size, int (*eq)(void *, void *),
-                  long (*hash)(void *)) {
+HashMap hm_create(size_t size, uint8_t (*eq)(void *, void *),
+                  uint64_t (*hash)(void *)) {
   if (!size)
     size = 1000;
   HashMap map = {0};
