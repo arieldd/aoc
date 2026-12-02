@@ -1,10 +1,6 @@
-#include "../../base/hashmap.c"
 #include "../../base/vectors.h"
-#include <assert.h>
-#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 DECLARE_VECTOR_OF_TYPE(str, char);
 
@@ -13,11 +9,7 @@ void print_instr(str input);
 int part1(str instr);
 int part2(str instr);
 
-int reorder_dist(char colour, HashMap *freq);
-
-uint8_t eq(void *a, void *b) { return (*(char *)a) == (*(char *)b); }
-
-uint64_t hash(void *a) { return (*(char *)a); }
+int reorder_dist(char colour, int *freq);
 
 int main(int argc, char *argv[]) {
   if (argc < 2) {
@@ -41,7 +33,7 @@ int main(int argc, char *argv[]) {
   return 0;
 }
 
-const char *waypoints = "roygbv";
+const char waypoints[] = "roygbv";
 
 int part1(str instr) {
   int current = 0, dist = 0;
@@ -63,26 +55,26 @@ int part1(str instr) {
 }
 
 int part2(str instr) {
-  HashMap freq = hm_create(100, eq, hash);
+  int freq[6] = {0, 0, 0, 0, 0, 0};
 
   for (int i = 0; i < instr.count; ++i) {
-    char *colour = str_at(&instr, i);
-    if (hm_contains(&freq, colour)) {
-      (*(int *)hm_at(&freq, colour))++;
-    } else {
-      int *count = malloc(sizeof(int));
-      *count = 1;
-      hm_insert(&freq, colour, count);
+    char colour = *str_at(&instr, i);
+    int index = 0;
+    for (int j = 0; j < 6; ++j) {
+      if (waypoints[j] == colour) {
+        index = j;
+        break;
+      }
     }
+    freq[index]++;
   }
 
-  int dist = reorder_dist('r', &freq);
+  int dist = reorder_dist('r', freq);
 
-  hm_free(&freq);
   return dist;
 }
 
-int reorder_dist(char colour, HashMap *freq) {
+int reorder_dist(char colour, int *freq) {
   int step = 6, index = 0;
   for (int i = 0; i < step; ++i) {
     if (waypoints[i] == colour) {
@@ -94,12 +86,9 @@ int reorder_dist(char colour, HashMap *freq) {
   while (step) {
     int next = (index + step) % 6;
     char candidate = waypoints[next];
-    if (hm_contains(freq, &candidate)) {
-      int *count = hm_at(freq, &candidate);
-      if (*count) {
-        (*count)--;
-        return step + reorder_dist(candidate, freq);
-      }
+    if (freq[next]) {
+      freq[next]--;
+      return step + reorder_dist(candidate, freq);
     }
     step--;
   }
