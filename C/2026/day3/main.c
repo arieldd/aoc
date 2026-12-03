@@ -1,5 +1,6 @@
 #include "../../base/vectors.h"
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 
 DECLARE_VECTOR_OF_TYPE(vb, uint8_t);
@@ -61,7 +62,7 @@ void count_squares(grid data, int r, int c, int *p1, int *p2) {
             column + (row - r) < next_row.count &&
             data.items[row + c - column].items[column + row - r]) {
 
-          if (column == c)  // count only straight / non rotated
+          if (column == c) // count only straight / non rotated
             (*p1)++;
 
           (*p2)++;
