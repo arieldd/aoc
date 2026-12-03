@@ -1,4 +1,5 @@
-#include "../vectors.h"
+#include "../../base/hashmap.c"
+#include "../../base/vectors.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,8 +8,10 @@
 
 #define ll long long
 #define bool char
-
 #define MIN(x, y) ((x) < (y)) ? (x) : (y)
+
+DECLARE_VECTOR_OF_TYPE(vi, int)
+DECLARE_VECTOR_OF_TYPE(str, char)
 
 static inline char eq_vi(vi *a, vi *b) {
   if (a->count != b->count)
@@ -20,7 +23,7 @@ static inline char eq_vi(vi *a, vi *b) {
   return 1;
 }
 
-DECLARE_VECTOR_TYPE(vi *, vvi, eq_vi)
+DECLARE_VECTOR_OF_TYPE(vvi, vi *)
 
 typedef struct {
   str *lights;
@@ -29,21 +32,31 @@ typedef struct {
   int pos;
 } Machine;
 
-static inline char eq_machine(Machine a, Machine b) { return a.pos == b.pos; }
-
 static inline int cmp_vi(const void *a, const void *b) { // For sorting buttons
   const vi **v1 = (const vi **)a, **v2 = (const vi **)b;
   return (*v2)->count - (*v1)->count;
 }
 
-DECLARE_VECTOR_TYPE(Machine, vm, eq_machine)
+DECLARE_VECTOR_OF_TYPE(vm, Machine)
+
+long hash(vi *key) {
+  long hashed = 0;
+  long factor = 31;
+  for (int i = 0; i < key->count; i++) {
+    hashed += key->items[i] * factor;
+    factor *= factor;
+  }
+  return hashed;
+}
 
 int eq_key(void *a, void *b) { return eq_vi((vi *)a, (vi *)b); }
 
 void print_machine(Machine *m);
 void configure(Machine *m, int *lights, int *jolts);
 int configure_lights(Machine *m, str state, int index, int presses);
-int configure_joltage(Machine *m, vi *state, int index, int presses, int *best);
+int configure_joltage_dnf(Machine *m, vi *state, int index, int presses,
+                          int *best);
+int configure_joltage_cached(vvi buttons, vi *target, HashMap *cache);
 bool compare_lights(str *target, str *current);
 char compare_joltage(vi *target, vi *current);
 int max_press(vi *target, vi *current, vi *button);
@@ -60,8 +73,7 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  vm schematics;
-  vm_init(&schematics, 100);
+  vm schematics = vm_init(100);
 
   Machine current = {0};
   bool read_joltage = 0;
@@ -82,24 +94,24 @@ int main(int argc, char *argv[]) {
 
     case '[': {
       current.lights = malloc(sizeof(str));
-      str_init(current.lights, 10);
+      *current.lights = str_init(10);
       break;
     }
 
     case '(':
       if (current.buttons == NULL) {
         current.buttons = malloc(sizeof(vvi));
-        vvi_init(current.buttons, 10);
+        *current.buttons = vvi_init(10);
       }
       vi *button = malloc(sizeof(vi));
-      vi_init(button, 10);
+      *button = vi_init(10);
       vvi_append(current.buttons, button);
       break;
 
     case '{':
       read_joltage = 1;
       current.joltage = malloc(sizeof(vi));
-      vi_init(current.joltage, 10);
+      *current.joltage = vi_init(10);
       break;
 
     // Ignore
@@ -153,9 +165,9 @@ int main(int argc, char *argv[]) {
   }
 
   printf("Part 1: %lld\n", p1);
-  printf("Part 1: %lld\n", p2);
+  printf("Part 2: %lld\n", p2);
 
-  vm_free(&schematics);
+  vm_free(schematics);
 
   return 0;
 }
@@ -217,21 +229,19 @@ int max_press(vi *target, vi *current, vi *button) {
 }
 
 void configure(Machine *m, int *lights, int *jolts) {
-  str current_lights;
-  str_init(&current_lights, m->lights->count);
+  str current_lights = str_init(m->lights->count);
   current_lights.count = current_lights.capacity;
 
   *lights = configure_lights(m, current_lights, 0, 0);
 
-  vi current_joltage;
-  vi_init(&current_joltage, m->joltage->count);
+  vi current_joltage = vi_init(m->joltage->count);
   current_joltage.count = current_joltage.capacity;
 
-  *jolts = INT32_MAX;
-  configure_joltage(m, &current_joltage, 0, 0, jolts);
+  // *jolts = INT32_MAX;
+  // configure_joltage_dnf(m, &current_joltage, 0, 0, jolts);
 
-  str_free(&current_lights);
-  vi_free(&current_joltage);
+  str_free(current_lights);
+  vi_free(current_joltage);
 }
 
 int configure_lights(Machine *m, str state, int index, int presses) {
@@ -244,8 +254,7 @@ int configure_lights(Machine *m, str state, int index, int presses) {
 
   int not_pressing = configure_lights(m, state, index + 1, presses);
 
-  str new_state;
-  str_init(&new_state, state.count);
+  str new_state = str_init(state.count);
 
   for (int i = 0; i < state.count; i++) {
     str_append(&new_state, state.items[i]);
@@ -258,7 +267,7 @@ int configure_lights(Machine *m, str state, int index, int presses) {
 
   int pressing = configure_lights(m, new_state, index + 1, presses + 1);
 
-  str_free(&new_state);
+  str_free(new_state);
   return MIN(not_pressing, pressing);
 }
 
@@ -284,8 +293,8 @@ bool can_configure(Machine *m, vi *state, int from_button) {
   return 1;
 }
 
-int configure_joltage(Machine *m, vi *state, int index, int presses,
-                      int *best) {
+int configure_joltage_dnf(Machine *m, vi *state, int index, int presses,
+                          int *best) {
   char check = compare_joltage(m->joltage, state);
   if (check == 0) {
     *best = MIN(*best, presses);
@@ -310,8 +319,8 @@ int configure_joltage(Machine *m, vi *state, int index, int presses,
       state->items[pos] += button_presses;
     }
 
-    int attempt =
-        configure_joltage(m, state, index + 1, presses + button_presses, best);
+    int attempt = configure_joltage_dnf(m, state, index + 1,
+                                        presses + button_presses, best);
 
     for (int i = 0; i < button->count; i++) {
       int pos = button->items[i];
@@ -326,4 +335,36 @@ int configure_joltage(Machine *m, vi *state, int index, int presses,
   }
 
   return result;
+}
+
+int configure_joltage_cached(vvi buttons, vi *target, HashMap *cache) {
+  int *best = calloc(1, sizeof(int)), sum = 0;
+  for (int j = 0; j < target->count; j++) {
+    if (vi_at(target, j) < 0)
+      return INT32_MAX;
+    sum += *vi_at(target, j);
+  }
+  if (sum == 0)
+    return 0;
+
+  int *cached_value;
+  if ((cached_value = (int *)hm_at(cache, target))) {
+    return *cached_value;
+  }
+
+  vi *new_state = malloc(sizeof(vi));
+  *new_state = vi_init(target->count);
+  for (int i = 0; i < buttons.count; i++) {
+    vi *button = buttons.items[i];
+    int presses = 0;
+    for (int j = 0; j < target->count; j++) {
+      *vi_at(new_state, j) = (vi_at(target, j) - vi_at(button, j)) / 2;
+      presses += *vi_at(new_state, j);
+    }
+    *best =
+        MIN(*best,
+            presses + 2 * configure_joltage_cached(buttons, new_state, cache));
+  }
+  hm_insert(cache, target, best);
+  return *best;
 }

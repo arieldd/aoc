@@ -1,4 +1,4 @@
-#include "../vectors.h"
+#include "../../base/vectors.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -15,7 +15,7 @@ static inline char eq_point(Point a, Point b) {
   return a.x == b.x && a.y == b.y;
 }
 
-DECLARE_VECTOR_TYPE(Point, vp, eq_point)
+DECLARE_VECTOR_OF_TYPE(vp, Point)
 
 static inline long rect_area(Point a, Point b) {
   return (labs(a.x - b.x) + 1) * (labs(a.y - b.y) + 1);
@@ -39,8 +39,7 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  vp tiles;
-  vp_init(&tiles, 100);
+  vp tiles = vp_init(100);
 
   int ch;
   long value = 0;
@@ -70,7 +69,7 @@ int main(int argc, char *argv[]) {
   printf("Part 1: %ld\n", p1);
   printf("Part 2: %ld\n", p2);
 
-  vp_free(&tiles);
+  vp_free(tiles);
 
   return 0;
 }
@@ -108,22 +107,47 @@ bool straight_line(vp *tiles, Point from, Point to) {
       max_x = MAX(from.x, to.x),  //
       max_y = MAX(from.y, to.y);
 
+  char pos = 0, neg = 0;
   for (int i = 0; i < tiles->count; i++) {
     Point p1 = tiles->items[i], p2 = tiles->items[(i + 1) % tiles->count];
     if (from.x == to.x) {
       if (p1.x == p2.x)
         continue; // parallel
-      if ((min_y < p1.y && p1.y < max_y) &&
-          ((p1.x <= from.x && from.x <= p2.x) ||
-           (p2.x <= from.x && from.x <= p1.x)))
-        return 0;
+      min_x = MIN(p1.x, p2.x);
+      max_x = MAX(p1.x, p2.x);
+      if (min_y < p1.y && p1.y < max_y) {
+        if (min_x < from.x && from.x < max_x)
+          return 0;
+
+        if (min_x == from.x) {
+          if (neg)
+            return 0;
+          pos = 1;
+        } else if (max_x == from.x) {
+          if (pos)
+            return 0;
+          neg = 1;
+        }
+      }
     } else {
       if (p1.y == p2.y)
         continue; // parallel
-      if ((min_x < p1.x && p1.x < max_x) &&
-          ((p1.y <= from.y && from.y <= p2.y) ||
-           (p2.y <= from.y && from.y <= p1.y)))
-        return 0;
+      min_y = MIN(p1.y, p2.y);
+      max_y = MAX(p1.y, p2.y);
+      if (min_x < p1.x && p1.x < max_x) {
+        if (min_y < from.y && from.y < max_y)
+          return 0;
+
+        if (min_y == from.y) {
+          if (pos)
+            return 0;
+          neg = 1;
+        } else if (max_y == from.y) {
+          if (neg)
+            return 0;
+          pos = 1;
+        }
+      }
     }
   }
   return 1;
