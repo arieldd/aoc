@@ -1,6 +1,5 @@
 #include "../../base/vectors.h"
 #include <assert.h>
-#include <stdint.h>
 #include <stdio.h>
 
 DECLARE_VECTOR_OF_TYPE(vb, uint8_t);
@@ -9,9 +8,8 @@ DECLARE_VECTOR_OF_TYPE(grid, vb);
 grid parse_input(FILE *f);
 void print_DATA(grid input);
 
-int64_t part1(grid data);
-int64_t part2(grid data);
-int64_t count_squares(grid data, int r, int c);
+void solve(grid data, int *p1, int *p2);
+void count_squares(grid data, int r, int c, int *p1, int *p2);
 
 int main(int argc, char *argv[]) {
   if (argc < 2) {
@@ -29,43 +27,48 @@ int main(int argc, char *argv[]) {
 
   fclose(f);
 
-  // print_DATA(data);
-
-  int64_t p1 = part1(data), p2 = 0;
-  printf("Part 1: %lld\n", p1);
-  printf("Part 2: %lld\n", p2);
+  int p1, p2;
+  solve(data, &p1, &p2);
+  printf("Part 1: %d\n", p1);
+  printf("Part 2: %d\n", p2);
 
   return 0;
 }
 
-int64_t part1(grid data) {
-  int64_t squares = 0;
+void solve(grid data, int *p1, int *p2) {
+  *p1 = 0, *p2 = 0;
   for (int i = 0; i < data.count; ++i) {
     vb row = *grid_at(&data, i);
     for (int j = 0; j < row.count; ++j) {
       if (row.items[j]) {
-        squares += count_squares(data, i, j);
+        count_squares(data, i, j, p1, p2);
       }
     }
   }
-  return squares;
 }
 
-int64_t count_squares(grid data, int r, int c) {
-  int64_t result = 0;
-  vb row = *grid_at(&data, r);
-  int index = r + 1;
-  for (int i = r + 1; i < data.count; ++i) {
-    vb next_row = *grid_at(&data, i);
-    if (next_row.items[c]) {
-      int side = i - r;
-      if (c + side < row.count && row.items[c + side] &&
-          next_row.items[c + side]) {
-        result++;
+void count_squares(grid data, int r, int c, int *p1, int *p2) {
+  for (int column = c; column >= 0; --column) {
+    for (int row = r + 1; row < data.count; ++row) {
+      vb next_row = *grid_at(&data, row);
+      // Find clockwise rotated lower left corner then check for the other 2
+      if (next_row.items[column]) {
+        if ( // Clockwise rotated upper right corner
+            r + (c - column) < data.count && c + (row - r) < next_row.count &&
+            data.items[r + c - column].items[c + row - r] &&
+            // Clockwise rotated opposite corner
+            row + (c - column) < data.count &&
+            column + (row - r) < next_row.count &&
+            data.items[row + c - column].items[column + row - r]) {
+
+          if (column == c)  // count only straight / non rotated
+            (*p1)++;
+
+          (*p2)++;
+        }
       }
     }
   }
-  return result;
 }
 
 grid parse_input(FILE *f) {
